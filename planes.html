@@ -88,7 +88,7 @@
       </div>
 
       <div class="oferta-caja" id="caja-oferta">
-        <div class="oferta-texto" id="oferta-linea1">Precio de lanzamiento: solo las primeras 100 personas, hasta el 15 de noviembre</div>
+        <div class="oferta-texto" id="oferta-linea1">Precio de lanzamiento: solo las primeras 50 personas, hasta el 30 de noviembre</div>
         <div class="oferta-texto" id="oferta-linea2" style="font-weight:600; margin-top:4px;">Después sube de precio. Asegura el tuyo hoy.</div>
         <div class="oferta-reloj" id="reloj-oferta">--</div>
       </div>
@@ -114,15 +114,15 @@
   <script src="js/supabase-client.js"></script>
   <script src="js/data.js"></script>
   <script>
-    // Fin real de la oferta de lanzamiento (medianoche del 15 de noviembre, hora de Colombia).
-    const FIN_OFERTA = new Date('2026-11-15T23:59:59-05:00').getTime();
+    // Fin real de la oferta de lanzamiento (medianoche del 30 de noviembre, hora de Colombia).
+    const FIN_OFERTA = new Date('2026-11-30T23:59:59-05:00').getTime();
     // El reloj solo aparece cuando faltan 7 días o menos.
     const DIAS_PARA_MOSTRAR_RELOJ = 7;
     // La oferta termina el 15 de nov o cuando se agoten estos cupos, lo que pase primero.
     // Las compras de lanzamiento las cuenta el webhook en la tabla compras_lanzamiento.
-    const TOTAL_CUPOS = 100;
-    const CUPOS_MOSTRAR_DESDE = 30; // el contador aparece cuando quedan 30 o menos
-    const CUPOS_ULTIMOS = 10;       // "¡Últimos N cupos!" cuando quedan 10 o menos
+    const TOTAL_CUPOS = 50;
+    const CUPOS_MOSTRAR_DESDE = 15; // el contador aparece cuando quedan 15 o menos
+    const CUPOS_ULTIMOS = 5;        // "¡Últimos N cupos!" cuando quedan 5 o menos
     let cuposAgotados = false;
 
     const BASE_PAGO = 'https://pay.hotmart.com/H107809141Y';
