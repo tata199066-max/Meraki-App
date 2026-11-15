@@ -25,8 +25,17 @@ function guardarJSON(clave, valor) {
   localStorage.setItem(clave, JSON.stringify(valor));
 }
 
+// Fecha de hoy en la hora del celular (no en hora UTC: en Colombia, después de las 7 pm
+// la fecha UTC ya es la del día siguiente y contaría mal los días de descanso).
+function fechaLocalISO(fecha) {
+  const a = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, '0');
+  const d = String(fecha.getDate()).padStart(2, '0');
+  return `${a}-${m}-${d}`;
+}
+
 function hoyISO() {
-  return new Date().toISOString().slice(0, 10);
+  return fechaLocalISO(new Date());
 }
 
 /* ---------- Usuarios / sesión (Supabase Auth) ---------- */
@@ -173,19 +182,21 @@ async function obtenerRacha(usuarioId) {
   return data;
 }
 
+/*
+  "Días de constancia": cuenta cada día en que la persona termina una técnica.
+  NO se reinicia si falta un día (el descanso entre niveles es parte de la técnica,
+  y reiniciar la cuenta da culpa). Se llama solo al TERMINAR una técnica, no al
+  abrir la app.
+*/
 async function registrarSesionHoy(usuarioId) {
   const racha = await obtenerRacha(usuarioId);
   const hoy = hoyISO();
   if (racha.ultima_sesion === hoy) {
     return racha; // ya contó hoy
   }
-  const ayer = new Date();
-  ayer.setDate(ayer.getDate() - 1);
-  const ayerStr = ayer.toISOString().slice(0, 10);
-
   const nuevaRacha = {
     usuario_id: usuarioId,
-    dias_seguidos: racha.ultima_sesion === ayerStr ? racha.dias_seguidos + 1 : 1,
+    dias_seguidos: (racha.dias_seguidos || 0) + 1,
     ultima_sesion: hoy,
   };
   await supabase.from('racha').upsert(nuevaRacha);
@@ -194,14 +205,22 @@ async function registrarSesionHoy(usuarioId) {
 
 /* ---------- Check-ins (¿cómo te sentiste?) ---------- */
 
-async function guardarCheckIn(usuarioId, zonaId, numeroNivel, respuesta, respuestaExtra) {
-  await supabase.from('checkins').insert({
+async function guardarCheckIn(usuarioId, zonaId, numeroNivel, respuesta, respuestaExtra, dolorAntes, dolorDespues) {
+  const fila = {
     usuario_id: usuarioId,
     zona_id: zonaId,
     nivel: numeroNivel,
     respuesta: respuesta,
     respuesta_extra: respuestaExtra || null,
+  };
+  const conDolor = Object.assign({}, fila, {
+    dolor_antes: (typeof dolorAntes === 'number') ? dolorAntes : null,
+    dolor_despues: (typeof dolorDespues === 'number') ? dolorDespues : null,
   });
+  // Si las columnas de dolor todavía no existen en la base de datos, se guarda sin ellas
+  // para que el check-in nunca se pierda.
+  const { error } = await supabase.from('checkins').insert(conDolor);
+  if (error) await supabase.from('checkins').insert(fila);
 }
 
 async function obtenerCheckIns(usuarioId) {

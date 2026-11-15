@@ -33,6 +33,7 @@ const OPCIONES_CONDICIONES = [
   { valor: 'cancer', texto: 'Cáncer o en tratamiento oncológico' },
   { valor: 'circulatorios', texto: 'Problemas circulatorios (varices, trombosis)' },
   { valor: 'osteoporosis', texto: 'Osteoporosis' },
+  { valor: 'protesis', texto: 'Prótesis de cadera o rodilla' },
   { valor: 'gripe', texto: 'Gripe, resfriado o fiebre actual' },
   { valor: 'infeccion_piel', texto: 'Infección de piel activa' },
   { valor: 'alergia_piel', texto: 'Alergias de piel activas' },
@@ -324,7 +325,6 @@ document.getElementById('boton-siguiente').addEventListener('click', async () =>
     window.scrollTo(0, 0);
   } else {
     await guardarRespuestasQuiz(usuarioQuiz.id, respuestas);
-    await registrarSesionHoy(usuarioQuiz.id);
     window.location.href = 'celebracion.html';
   }
 });

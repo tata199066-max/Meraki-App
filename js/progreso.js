@@ -65,12 +65,24 @@ async function renderProgreso() {
         <div class="tarjeta" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div>
             <strong>${nombreDeItemCheckin(c.zona_id)}</strong>
-            <div class="texto-suave">${formatearFechaCorta(c.fecha)}</div>
+            <div class="texto-suave">${formatearFechaCorta(c.fecha)}${(typeof c.dolor_antes === 'number' && typeof c.dolor_despues === 'number') ? ` · molestia ${c.dolor_antes} → ${c.dolor_despues}` : ''}</div>
           </div>
           <div style="font-size:24px;">${emojiCheckin(c.respuesta)}</div>
         </div>
       `).join('')
     : `<p class="texto-suave">Todavía no tienes sesiones registradas. Completa una zona o un estiramiento para ver tu historial aquí.</p>`;
+
+  const conDolor = todosLosCheckins.filter(c => typeof c.dolor_antes === 'number' && typeof c.dolor_despues === 'number');
+  let tarjetaDolor = '';
+  if (conDolor.length > 0) {
+    const prom = (campo) => (conDolor.reduce((t, c) => t + c[campo], 0) / conDolor.length).toFixed(1).replace('.', ',');
+    tarjetaDolor = `
+      <div class="tarjeta">
+        <strong>Cómo ha cambiado tu molestia</strong>
+        <p style="margin:8px 0 4px; font-size:22px; font-family:var(--fuente-titulo);">${prom('dolor_antes')} → ${prom('dolor_despues')}</p>
+        <p class="texto-suave" style="margin:0;">Promedio de molestia (de 0 a 10) antes y después de tus ${conDolor.length} técnicas. Es tu propio registro, no un diagnóstico.</p>
+      </div>`;
+  }
 
   const notaGuardada = await obtenerNota(usuarioProgreso.id);
 
@@ -78,8 +90,8 @@ async function renderProgreso() {
     <div class="tarjeta tarjeta-lavanda" style="display:flex; align-items:center; gap:12px;">
       <div style="font-size:28px;">🔥</div>
       <div>
-        <div style="font-weight:700; font-family:var(--fuente-titulo); font-size:20px;">${racha.dias_seguidos === 1 ? '1 día seguido' : racha.dias_seguidos + ' días seguidos'}</div>
-        <div class="texto-suave">Sigue así, sin presión — lo importante es la constancia.</div>
+        <div style="font-weight:700; font-family:var(--fuente-titulo); font-size:20px;">${racha.dias_seguidos === 1 ? '1 día de constancia' : racha.dias_seguidos + ' días de constancia'}</div>
+        <div class="texto-suave">Cada día que cuidas tu cuerpo suma. Si descansas o faltas un día, no se borra nada.</div>
       </div>
     </div>
 
@@ -93,6 +105,8 @@ async function renderProgreso() {
         <div class="texto-suave">niveles completados</div>
       </div>
     </div>
+
+    ${tarjetaDolor}
 
     <h2 style="margin-top:24px;">Historial reciente</h2>
     ${historialHtml}

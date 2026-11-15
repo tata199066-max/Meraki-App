@@ -25,7 +25,56 @@ let temporizadorId = null;
 let enPausa = true;
 let modo = 'niveles'; // niveles | checkin | checkinExtra | descanso | final
 let checkinRespuestaTemp = null;
+let dolorAntes = null;      // 0 a 10, antes de empezar la técnica (null = aún no responde)
+let dolorDespues = null;    // 0 a 10, al terminar
+let dolorAntesOmitido = false;
 let bebidaElegida = null;
+let finTimestamp = 0;       // momento (ms) en que termina el paso, para que el cronómetro no se atrase
+let prepFinTimestamp = 0;   // momento en que termina la cuenta de "Prepárate"
+let inicioSonado = false;
+let pantallaEncendida = null;
+const SEGUNDOS_PREPARACION = 5;
+
+/* Texto con formato sencillo: **negrita** y __subrayado__ (se escapa todo lo demás). */
+function formatearTexto(texto) {
+  return String(texto || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__(.+?)__/g, '<u>$1</u>')
+    .replace(/\n/g, '<br>');
+}
+
+function fechaLarga(fechaISO) {
+  return new Date(fechaISO + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+/* Enlace que agrega un recordatorio de todo el día al calendario del celular (archivo .ics). */
+function enlaceCalendario(fechaISO, titulo) {
+  const dia = fechaISO.replace(/-/g, '');
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meraki App//ES', 'BEGIN:VEVENT',
+    'UID:meraki-' + dia + '-' + Math.random().toString(36).slice(2) + '@meraki-app',
+    'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+    'DTSTART;VALUE=DATE:' + dia,
+    'SUMMARY:' + titulo,
+    'DESCRIPTION:Tu músculo ya descansó. Entra a Meraki App para tu siguiente técnica.',
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+}
+
+function autoAvanceActivo() {
+  try { return localStorage.getItem('meraki_auto_avance') === '1'; } catch (e) { return false; }
+}
+async function pedirPantallaEncendida() {
+  try { if ('wakeLock' in navigator) pantallaEncendida = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function soltarPantalla() {
+  try { if (pantallaEncendida) { pantallaEncendida.release(); pantallaEncendida = null; } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !enPausa) pedirPantallaEncendida();
+});
 
 /* ---------- Guía general de la técnica, según el tipo de movimiento ----------
    No repite lo que ya dice el paso específico — explica de forma general
@@ -71,6 +120,8 @@ async function render() {
 
   if (modo === 'niveles') {
     await renderPrincipal();
+  } else if (modo === 'dolorDespues') {
+    renderDolorDespues();
   } else if (modo === 'checkin') {
     renderCheckin();
   } else if (modo === 'checkinExtra') {
@@ -135,12 +186,53 @@ function generarGraficoEmocional() {
   `;
 }
 
+/* Vista previa de una zona Premium: que la persona entienda QUÉ va a recibir antes de pagar.
+   No muestra los pasos (esos los protege la base de datos), solo la estructura y fotos de muestra. */
+function fotosDeMuestra() {
+  const mapa = FOTOS_PASOS[zona.id];
+  if (mapa) {
+    const vistas = [];
+    Object.keys(mapa).forEach(n => Object.keys(mapa[n]).forEach(paso => {
+      const f = mapa[n][paso];
+      if (f.indexOf('pir2-') !== -1 && vistas.indexOf(f) === -1) vistas.push(f);
+    }));
+    return vistas.slice(0, 3);
+  }
+  return ['images/musculo-' + zona.id.replace(/_/g, '-') + '.png'];
+}
+
+function renderVistaPreviaPremium() {
+  const listaNiveles = zona.niveles.map(n =>
+    `<li><strong>Nivel ${n.numero}:</strong> ${n.titulo}${n.avanzado ? ' <span class="etiqueta etiqueta-premium">Avanzado</span>' : ''}</li>`
+  ).join('');
+  const fotos = fotosDeMuestra().map(f =>
+    `<img src="${f}" alt="Así se ve ${zona.nombre}" style="width:100%; border-radius:12px; margin-bottom:8px;" />`
+  ).join('');
+  const duracion = zona.duracion
+    ? `<li>Cada técnica dura unos <strong>${zona.duracion} minutos</strong>, con cronómetro y calentamiento de la zona.</li>`
+    : '<li>Cada paso trae su cronómetro, y termina con un estiramiento suave cuando la zona lo permite.</li>';
+  return `
+    <div class="tarjeta">
+      <span class="etiqueta-info" style="color:var(--verde-oscuro);">Así se ve por dentro</span>
+      ${fotos}
+      <p class="texto-suave" style="margin:6px 0 10px;">Esto es lo que vas a trabajar, en este orden:</p>
+      <ul style="margin:0 0 12px 18px; line-height:1.55;">${listaNiveles}</ul>
+      <p class="texto-suave" style="margin-bottom:6px;"><strong>Qué incluye:</strong></p>
+      <ul class="texto-suave" style="margin:0 0 4px 18px; line-height:1.55;">
+        ${duracion}
+        <li>Cada paso te explica <strong>por qué</strong> se hace así, para que entiendas lo que haces.</li>
+        <li>Entre sesiones el músculo descansa, y la app te dice <strong>cuándo volver</strong>.</li>
+        <li>Si algo no se siente bien, te dice cuándo parar.</li>
+      </ul>
+    </div>`;
+}
+
 function renderCandado() {
-  contenedor.innerHTML = renderTarjetasInfo() + `
+  contenedor.innerHTML = renderTarjetasInfo() + renderVistaPreviaPremium() + `
     <div class="tarjeta candado">
       <div class="icono-candado">🔒</div>
       <h3>Desbloquea la técnica de esta zona</h3>
-      <p class="texto-suave">La técnica paso a paso, con foto de cada paso y cronómetro. Pago único, no se renueva solo.</p>
+      <p class="texto-suave">La técnica paso a paso, con imagen y cronómetro de cada paso. Pago único, no se renueva solo.</p>
       <button class="boton boton-primario" id="boton-suscribirse" style="margin-top:8px;">Ver planes</button>
     </div>
   `;
@@ -153,12 +245,12 @@ function renderCaminoNiveles(estadoNiveles) {
   const botones = estadoNiveles.map(({ nivel, indice, completado, disponible, diasFaltantes }) => {
     let clase = 'nivel-boton';
     let icono = nivel.numero;
-    let dia = `Día ${DIAS_NIVEL[indice]}`;
-    if (completado) { clase += ' completado'; icono = '✅'; }
-    else if (!disponible) { clase += ' bloqueado'; icono = '🔒'; dia = `en ${diasFaltantes}d`; }
-    else if (indice === nivelIndice) { clase += ' activo'; }
+    let dia = 'Disponible';
+    if (completado) { clase += ' completado'; icono = '✅'; dia = 'Hecho'; }
+    if (!disponible) { clase += ' bloqueado'; icono = '🔒'; dia = diasFaltantes > 0 ? `en ${diasFaltantes}d` : 'Antes, el anterior'; }
+    else if (!completado && indice === nivelIndice) { clase += ' activo'; }
     return `
-      <button class="${clase}" data-indice="${indice}" ${disponible ? '' : 'disabled'}>
+      <button class="${clase}" data-indice="${indice}">
         <span class="icono-estado">${icono}</span>
         <span class="num">Nivel ${nivel.numero}</span>
         <span class="dia">${dia}</span>
@@ -167,7 +259,74 @@ function renderCaminoNiveles(estadoNiveles) {
   }).join('');
 
   return `<div class="camino-niveles">${botones}</div>
-    <p class="texto-suave" style="font-size:13px; margin-top:8px;">Cada nivel se desbloquea con los días, para que tu cuerpo se acostumbre poco a poco.</p>`;
+    <p class="texto-suave" style="font-size:13px; margin-top:8px;">Después de cada técnica, el músculo descansa unos días (hoy domingo, de nuevo el miércoles). Toca un nivel con candado para ver cuándo se abre y por qué.</p>`;
+}
+
+function botonesEscala(idPrefijo) {
+  let b = '';
+  for (let n = 0; n <= 10; n++) b += `<button class="opcion-checkin" data-valor="${n}" style="display:inline-block; width:calc(33.3% - 8px); margin:4px; text-align:center;">${n}</button>`;
+  return b + `<button class="opcion-checkin" data-valor="omitir" style="margin-top:8px;">Prefiero no decirlo</button>`;
+}
+
+function renderDolorAntes() {
+  contenedor.innerHTML = `
+    <h2 style="margin-top:20px;">Antes de empezar</h2>
+    <p>¿Cuánta molestia sientes <strong>ahora</strong> en esta zona?</p>
+    <p class="texto-suave" style="font-size:13px;">0 es nada de molestia y 10 es la peor. Al terminar te volvemos a preguntar, para que veas cómo cambia.</p>
+    ${botonesEscala()}
+  `;
+  contenedor.querySelectorAll('.opcion-checkin').forEach(boton => {
+    boton.addEventListener('click', () => {
+      if (boton.dataset.valor === 'omitir') { dolorAntesOmitido = true; dolorAntes = null; }
+      else { dolorAntes = Number(boton.dataset.valor); }
+      render();
+    });
+  });
+}
+
+function renderDolorDespues() {
+  contenedor.innerHTML = `
+    <h2 style="margin-top:20px;">¿Y ahora?</h2>
+    <p>¿Cuánta molestia sientes <strong>ahora</strong> en esta zona?</p>
+    ${dolorAntes !== null ? `<p class="texto-suave" style="font-size:13px;">Antes de empezar dijiste <strong>${dolorAntes}</strong>.</p>` : ''}
+    ${botonesEscala()}
+  `;
+  contenedor.querySelectorAll('.opcion-checkin').forEach(boton => {
+    boton.addEventListener('click', () => {
+      dolorDespues = boton.dataset.valor === 'omitir' ? null : Number(boton.dataset.valor);
+      modo = 'checkin';
+      render();
+    });
+  });
+}
+
+function renderTarjetaDescanso(nivelInfo) {
+  if (nivelInfo.motivo === 'anterior') {
+    return `
+      <div class="tarjeta candado">
+        <div class="icono-candado">🔒</div>
+        <h3>Primero completa el Nivel ${nivelInfo.nivel.numero - 1}</h3>
+        <p class="texto-suave">Cada nivel trabaja un punto distinto y se apoya en el anterior. Ve en orden: así tu cuerpo se acostumbra poco a poco.</p>
+      </div>`;
+  }
+  const dias = nivelInfo.diasFaltantes;
+  const cuando = nivelInfo.fechaDisponible ? fechaLarga(nivelInfo.fechaDisponible) : `en ${dias} días`;
+  return `
+    <div class="tarjeta candado" style="text-align:left;">
+      <div class="icono-candado" style="text-align:center;">🌿</div>
+      <h3 style="text-align:center;">Tu músculo está descansando</h3>
+      <p style="text-align:center; margin-bottom:12px;">Este nivel se abre el <strong>${cuando}</strong>${dias > 0 ? ` (en ${dias} día${dias === 1 ? '' : 's'})` : ''}.</p>
+      <p class="texto-suave" style="margin-bottom:6px;"><strong>¿Por qué hay que esperar?</strong></p>
+      <ul class="texto-suave" style="margin:0 0 12px 18px; line-height:1.5;">
+        <li>Cuando presionas un músculo, sus fibras quedan <u>sensibles</u> y necesitan tiempo para recuperarse.</li>
+        <li>Si lo trabajas otra vez muy pronto, la molestia puede <u>subir en vez de bajar</u>.</li>
+        <li>El cuerpo se adapta <u>poco a poco</u>: más presión o más seguido no es mejor.</li>
+        <li>Una técnica constante y suave, con descanso entre sesiones, rinde más que una fuerte todos los días.</li>
+      </ul>
+      <p class="texto-suave" style="margin-bottom:12px;">Mientras tanto, puedes trabajar <strong>otra zona</strong> o hacer un estiramiento suave.</p>
+      <a href="automasaje.html" class="boton boton-primario" style="margin-bottom:10px;">Trabajar otra zona</a>
+      ${nivelInfo.fechaDisponible ? `<a href="${enlaceCalendario(nivelInfo.fechaDisponible, 'Meraki: tu siguiente nivel de ' + zona.nombre)}" download="meraki-recordatorio.ics" class="boton boton-secundario">Recordarme ese día en mi calendario</a>` : ''}
+    </div>`;
 }
 
 async function renderPrincipal() {
@@ -177,14 +336,12 @@ async function renderPrincipal() {
 
   let contenidoNivel = '';
   if (!nivelInfo.disponible) {
-    contenidoNivel = `
-      <div class="tarjeta candado">
-        <div class="icono-candado">🔒</div>
-        <h3>Disponible en ${nivelInfo.diasFaltantes} día${nivelInfo.diasFaltantes === 1 ? '' : 's'}</h3>
-        <p class="texto-suave">Este nivel se desbloquea cuando llevas más días trabajando esta zona. La constancia es parte de la técnica.</p>
-      </div>
-    `;
+    contenidoNivel = renderTarjetaDescanso(nivelInfo);
   } else {
+    if (dolorAntes === null && !dolorAntesOmitido) {
+      renderDolorAntes();
+      return;
+    }
     if (nivelCargadoIndice !== nivelIndice) {
       contenedor.innerHTML = renderTarjetasInfo() + `<h2 style="margin-top:8px; margin-bottom:0;">Niveles</h2>${renderCaminoNiveles(estadoNiveles)}<p class="texto-suave" style="margin-top:20px;">Cargando la técnica...</p>`;
       pasosActuales = await obtenerPasosNivel(zona.id, nivel.numero);
@@ -196,8 +353,10 @@ async function renderPrincipal() {
     const paso = pasosActuales[pasoIndice];
     const esUltimo = pasoIndice === pasosActuales.length - 1;
     const tipoMovimiento = inferirTipoMovimiento(paso.titulo);
+    const minutosTotales = Math.max(1, Math.round(pasosActuales.reduce((t, p) => t + p.segundos, 0) / 60));
     contenidoNivel = `
-      <h2 style="margin-top:8px;">${nivel.titulo}${nivel.avanzado ? ' <span class="etiqueta etiqueta-premium">Avanzado</span>' : ''}</h2>
+      <h2 style="margin-top:8px; margin-bottom:2px;">${nivel.titulo}${nivel.avanzado ? ' <span class="etiqueta etiqueta-premium">Avanzado</span>' : ''}</h2>
+      <p class="texto-suave" style="margin-top:0; font-size:13px;">Este nivel dura unos ${minutosTotales} minutos. Puedes pausar cuando quieras.</p>
       <div class="tarjeta">
         <div class="paso-contador">Paso ${pasoIndice + 1} de ${pasosActuales.length}</div>
         ${fotoDelPaso(nivel.numero, pasoIndice + 1)
@@ -207,14 +366,19 @@ async function renderPrincipal() {
           ${generarDiagramaCompleto(zona.id, nivel.numero, tipoMovimiento)}
         </div>`}
         <h3>${paso.titulo}</h3>
-        <p>${paso.detalle}</p>
-        <p class="texto-suave" style="font-size:13px;">Lee el paso, mira la imagen y toca Iniciar. Cuando suene el cronómetro, toca Siguiente paso.</p>
-        ${FOTOS_PASOS[zona.id] ? '' : `<div class="tarjeta-guia-tecnica">${GUIA_TECNICA[tipoMovimiento]}</div>`}
+        <p>${formatearTexto(paso.detalle)}</p>
+        ${paso.porque ? `<div class="tarjeta-guia-tecnica"><strong>¿Por qué lo hacemos así?</strong><br>${formatearTexto(paso.porque)}</div>` : ''}
+        <p class="texto-suave" style="font-size:13px;">Lee el paso, mira la imagen y toca Iniciar. Tienes 5 segundos para prepararte; cuando suene el cronómetro, toca Siguiente paso.</p>
+        ${(FOTOS_PASOS[zona.id] || paso.porque) ? '' : `<div class="tarjeta-guia-tecnica">${GUIA_TECNICA[tipoMovimiento]}</div>`}
         <div class="temporizador" id="texto-temporizador">${formatearTiempo(segundosRestantes || paso.segundos)}</div>
         <div class="controles-paso" style="margin-bottom:10px;">
           <button class="boton boton-secundario" id="boton-pausa">${enPausa ? 'Iniciar' : 'Pausar'}</button>
           <button class="boton boton-secundario" id="boton-reiniciar">Reiniciar</button>
         </div>
+        <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin:0 0 12px;">
+          <input type="checkbox" id="auto-avance" ${autoAvanceActivo() ? 'checked' : ''} />
+          Pasar solo al siguiente paso cuando termine el tiempo
+        </label>
         <button class="boton boton-primario" id="boton-siguiente-paso">${esUltimo ? 'Terminar nivel' : 'Siguiente paso'}</button>
       </div>
     `;
@@ -230,6 +394,7 @@ async function renderPrincipal() {
     boton.addEventListener('click', () => {
       detenerTemporizador();
       nivelIndice = Number(boton.dataset.indice);
+      dolorAntes = null; dolorAntesOmitido = false;
       segundosRestantes = 0;
       enPausa = true;
       render();
@@ -240,6 +405,9 @@ async function renderPrincipal() {
     document.getElementById('boton-pausa').addEventListener('click', alternarPausa);
     document.getElementById('boton-reiniciar').addEventListener('click', reiniciarPaso);
     document.getElementById('boton-siguiente-paso').addEventListener('click', siguientePaso);
+    document.getElementById('auto-avance').addEventListener('change', e => {
+      try { localStorage.setItem('meraki_auto_avance', e.target.checked ? '1' : '0'); } catch (err) {}
+    });
   }
 }
 
@@ -259,29 +427,66 @@ function detenerTemporizador() {
     clearInterval(temporizadorId);
     temporizadorId = null;
   }
+  soltarPantalla();
+}
+
+function textoDelCronometro() {
+  const ahora = Date.now();
+  if (ahora < prepFinTimestamp) return 'Prepárate… ' + Math.ceil((prepFinTimestamp - ahora) / 1000);
+  return formatearTiempo(Math.max(Math.ceil((finTimestamp - ahora) / 1000), 0));
+}
+
+function avanceDelCronometro() {
+  const ahora = Date.now();
+  if (!inicioSonado && ahora >= prepFinTimestamp) {
+    inicioSonado = true;
+    sonarInicio();
+  }
+  const restante = Math.ceil((finTimestamp - ahora) / 1000);
+  if (ahora >= prepFinTimestamp) segundosRestantes = Math.max(restante, 0);
+  const elTexto = document.getElementById('texto-temporizador');
+  if (elTexto) elTexto.textContent = textoDelCronometro();
+  if (restante <= 0) {
+    detenerTemporizador();
+    enPausa = true;
+    segundosRestantes = 0;
+    sonarFin();
+    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) {}
+    const elBoton = document.getElementById('boton-pausa');
+    if (elBoton) elBoton.textContent = 'Iniciar';
+    if (autoAvanceActivo()) {
+      setTimeout(() => {
+        const siguiente = document.getElementById('boton-siguiente-paso');
+        if (modo === 'niveles' && siguiente) siguiente.click();
+      }, 1500);
+    }
+  }
 }
 
 function alternarPausa() {
   if (enPausa) {
+    const duracionPaso = pasosActuales[pasoIndice].segundos;
+    if (segundosRestantes <= 0) segundosRestantes = duracionPaso;
+    const empiezaDeCero = segundosRestantes >= duracionPaso;
     enPausa = false;
-    sonarInicio();
+    const ahora = Date.now();
+    prepFinTimestamp = empiezaDeCero ? ahora + SEGUNDOS_PREPARACION * 1000 : ahora;
+    finTimestamp = prepFinTimestamp + segundosRestantes * 1000;
+    inicioSonado = !empiezaDeCero;
+    if (!empiezaDeCero) sonarInicio();
+    pedirPantallaEncendida();
     document.getElementById('boton-pausa').textContent = 'Pausar';
-    temporizadorId = setInterval(() => {
-      segundosRestantes--;
-      const elTexto = document.getElementById('texto-temporizador');
-      if (elTexto) elTexto.textContent = formatearTiempo(Math.max(segundosRestantes, 0));
-      if (segundosRestantes <= 0) {
-        detenerTemporizador();
-        enPausa = true;
-        sonarFin();
-        const elBoton = document.getElementById('boton-pausa');
-        if (elBoton) elBoton.textContent = 'Iniciar';
-      }
-    }, 1000);
+    temporizadorId = setInterval(avanceDelCronometro, 250);
+    avanceDelCronometro();
   } else {
+    if (Date.now() >= prepFinTimestamp) {
+      segundosRestantes = Math.max(Math.ceil((finTimestamp - Date.now()) / 1000), 0);
+    }
     enPausa = true;
     detenerTemporizador();
     document.getElementById('boton-pausa').textContent = 'Iniciar';
+    const elTexto = document.getElementById('texto-temporizador');
+    if (elTexto) elTexto.textContent = formatearTiempo(segundosRestantes);
   }
 }
 
@@ -301,7 +506,7 @@ async function siguientePaso() {
   } else {
     await marcarNivelCompletado(usuarioZona.id, zona.id, nivel.numero);
     await registrarSesionHoy(usuarioZona.id);
-    modo = 'checkin';
+    modo = 'dolorDespues';
     await render();
     window.scrollTo(0, 0);
   }
@@ -323,7 +528,7 @@ function renderCheckin() {
       if (nivel.preguntaExtra) {
         modo = 'checkinExtra';
       } else {
-        await guardarCheckIn(usuarioZona.id, zona.id, nivel.numero, checkinRespuestaTemp, null);
+        await guardarCheckIn(usuarioZona.id, zona.id, nivel.numero, checkinRespuestaTemp, null, dolorAntes, dolorDespues);
         modo = 'descanso';
       }
       render();
@@ -341,11 +546,28 @@ function renderCheckinExtra() {
   contenedor.querySelectorAll('.opcion-checkin').forEach(boton => {
     boton.addEventListener('click', async () => {
       const nivel = nivelActual();
-      await guardarCheckIn(usuarioZona.id, zona.id, nivel.numero, checkinRespuestaTemp, boton.dataset.valor);
+      await guardarCheckIn(usuarioZona.id, zona.id, nivel.numero, checkinRespuestaTemp, boton.dataset.valor, dolorAntes, dolorDespues);
       modo = 'descanso';
       render();
     });
   });
+}
+
+function tarjetaDescansoFinal() {
+  const nivel = nivelActual();
+  const fechaISO = sumarDiasISO(hoyISO(), DIAS_DESCANSO);
+  const cuando = fechaLarga(fechaISO);
+  const siguiente = nivel.numero < 5
+    ? `Tu <strong>Nivel ${nivel.numero + 1}</strong> de ${zona.nombre} se abre el <strong>${cuando}</strong>.`
+    : `Tu rutina completa de ${zona.nombre} se puede repetir desde el <strong>${cuando}</strong>.`;
+  return `
+    <div class="tarjeta">
+      <span class="etiqueta-info" style="color:var(--verde-oscuro); font-weight:700; font-size:13px; text-transform:uppercase;">Ahora, a descansar</span>
+      <p>Deja descansar este músculo: <u>necesita unos ${DIAS_DESCANSO} días para recuperarse</u> antes de trabajarlo otra vez. Si lo repites muy pronto, la molestia puede subir en vez de bajar. Unas respiraciones profundas ayudan a que el efecto dure más.</p>
+      <p>${siguiente}</p>
+      <p class="texto-suave" style="font-size:13px;">Mientras tanto puedes trabajar otra zona o hacer un estiramiento suave.</p>
+      <a href="${enlaceCalendario(fechaISO, 'Meraki: tu siguiente técnica de ' + zona.nombre)}" download="meraki-recordatorio.ics" class="boton boton-secundario">Recordarme ese día en mi calendario</a>
+    </div>`;
 }
 
 async function renderDescansoBebida() {
@@ -361,10 +583,7 @@ async function renderDescansoBebida() {
 
   contenedor.innerHTML = `
     ${mensajeMolestia}
-    <div class="tarjeta">
-      <span class="etiqueta-info" style="color:var(--verde-oscuro); font-weight:700; font-size:13px; text-transform:uppercase;">Antes de seguir</span>
-      <p>Deja que el músculo se relaje ahora — evita repetir esta misma zona con fuerza en las próximas horas. Unas respiraciones profundas ayudan a que el efecto dure más.</p>
-    </div>
+    ${tarjetaDescansoFinal()}
     <div class="tarjeta tarjeta-lavanda">
       <span class="etiqueta-info" style="color:var(--negro); font-weight:700; font-size:13px; text-transform:uppercase;">Tip de autocuidado de hoy</span>
       <h3 style="margin-top:6px;">${bebidaElegida.nombre}</h3>
@@ -377,6 +596,15 @@ async function renderDescansoBebida() {
     modo = 'final';
     render();
   });
+}
+
+function siguienteDeLaRuta() {
+  const ruta = (new URLSearchParams(window.location.search).get('ruta') || '').split(',').filter(Boolean);
+  if (!ruta.length) return '';
+  const siguiente = obtenerZonaPorId(ruta[0]);
+  if (!siguiente) return '';
+  const resto = ruta.slice(1).join(',');
+  return `<a href="zona.html?id=${siguiente.id}${resto ? '&ruta=' + resto : ''}" class="boton boton-primario" style="margin-bottom:10px;">Siguiente zona de tu rutina: ${siguiente.nombre} →</a>`;
 }
 
 function renderFinal() {
@@ -397,7 +625,8 @@ function renderFinal() {
       <h2>¡Listo!</h2>
       <p class="texto-suave">Completaste el ${nivel.esRutinaCompleta ? 'nivel de rutina completa' : 'Nivel ' + nivel.numero} de ${zona.nombre}. Recuerda escuchar a tu cuerpo y detenerte si algo no se siente bien.</p>
       ${botonCalificacion}
-      <a href="inicio.html" class="boton boton-primario" style="margin-bottom:10px;">Volver a Inicio</a>
+      ${siguienteDeLaRuta()}
+      <a href="inicio.html" class="boton ${siguienteDeLaRuta() ? 'boton-secundario' : 'boton-primario'}" style="margin-bottom:10px;">Volver a Inicio</a>
       <a href="automasaje.html" class="boton boton-secundario">Ver otra zona</a>
     </div>
   `;
@@ -415,8 +644,9 @@ function renderFinal() {
   }
 
   const estadoInicial = await obtenerEstadoNiveles(usuarioZona, zona);
-  const primerNoCompletado = estadoInicial.find(e => e.disponible && !e.completado);
-  nivelIndice = primerNoCompletado ? primerNoCompletado.indice : 0;
+  const primerNoCompletado = estadoInicial.find(e => e.disponible && !e.completado)
+    || estadoInicial.find(e => !e.completado);
+  nivelIndice = primerNoCompletado ? primerNoCompletado.indice : estadoInicial.length - 1;
   await render();
   precargarImagenesDiagrama().then(() => render());
 })();

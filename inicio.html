@@ -65,8 +65,8 @@
       <div class="tarjeta tarjeta-lavanda" style="display:flex; align-items:center; gap:12px;">
         <div style="font-size:28px;">🔥</div>
         <div>
-          <div style="font-weight:700; font-family:var(--fuente-titulo); font-size:20px;" id="texto-racha">0 días seguidos</div>
-          <div class="texto-suave">Sigue así, sin presión — lo importante es la constancia.</div>
+          <div style="font-weight:700; font-family:var(--fuente-titulo); font-size:20px;" id="texto-racha">0 días de constancia</div>
+          <div class="texto-suave">Cada día que cuidas tu cuerpo suma. Si descansas o faltas un día, no se borra nada.</div>
         </div>
       </div>
 
@@ -116,11 +116,20 @@
   <script src="js/zonas.js"></script>
   <script src="js/niveles.js"></script>
   <script>
+    // Rutinas para tu día: se arman con las zonas que ya existen. Cada zona trae su calentamiento y su estiramiento.
     const RUTINAS_COMBINADAS = [
-      { nombre: 'Rutina de oficina completa', zonas: ['trapecio', 'antebrazo', 'lumbar'], minutos: 15 },
-      { nombre: 'Rutina para el estrés', zonas: ['trapecio', 'suboccipital', 'mandibula', 'abdomen'], minutos: 12 },
-      { nombre: 'Piernas y pies cansados', zonas: ['pantorrillas', 'planta_pie'], minutos: 8 },
-      { nombre: 'Espalda completa', zonas: ['omoplatos', 'dorsal', 'lumbar'], minutos: 12 },
+      { nombre: 'Pausa de oficina', zonas: ['trapecio', 'antebrazo', 'pectorales'] },
+      { nombre: 'Antes de dormir: soltar el estrés', zonas: ['trapecio', 'suboccipital', 'mandibula', 'abdomen'] },
+      { nombre: 'Después de manejar', zonas: ['trapecio', 'lumbar', 'pantorrillas'] },
+      { nombre: 'Piernas y pies cansados', zonas: ['pantorrillas', 'planta_pie'] },
+      { nombre: 'Espalda completa', zonas: ['omoplatos', 'dorsal', 'lumbar'] },
+    ];
+    // Para "¿Dónde te duele hoy?": texto que ve la persona -> zona de la app.
+    const DONDE_DUELE = [
+      ['Cuello', 'trapecio'], ['Nuca', 'suboccipital'], ['Cabeza / sienes', 'temporal'], ['Mandíbula', 'mandibula'],
+      ['Hombros', 'hombro'], ['Espalda alta', 'omoplatos'], ['Espalda media', 'dorsal'], ['Espalda baja', 'lumbar'],
+      ['Cadera / glúteo', 'piriforme'], ['Pantorrillas', 'pantorrillas'], ['Pies', 'planta_pie'],
+      ['Antebrazos', 'antebrazo'], ['Manos y muñecas', 'mano_muneca'], ['Pecho', 'pectorales'], ['Abdomen', 'abdomen'],
     ];
     const HITOS_RACHA = [30, 90, 180, 365];
 
@@ -138,10 +147,10 @@
           document.getElementById('menu-admin').style.display = 'flex';
         }
 
-        const racha = await registrarSesionHoy(usuarioInicio.id);
+        const racha = await obtenerRacha(usuarioInicio.id);
         const dias = racha.dias_seguidos;
         document.getElementById('texto-racha').textContent =
-          dias === 1 ? '1 día seguido' : `${dias} días seguidos`;
+          dias === 1 ? '1 día de constancia' : `${dias} días de constancia`;
 
         // Recomendación del día: primera zona marcada en el quiz que tenga
         // relación conocida; si no hay match, se recomienda una zona gratis.
@@ -239,26 +248,77 @@
         `;
       }
 
-      // Rutinas combinadas (si ya tiene al menos 3 zonas con nivel 2+)
-      if (await contarZonasConNivel(usuario.id, 2) >= 3) {
-        const combosHtml = RUTINAS_COMBINADAS.map(combo => {
-          const nombresZonas = combo.zonas.map(id => {
-            const z = obtenerZonaPorId(id);
-            return z ? z.nombre : id;
-          }).join(' + ');
-          const primeraZona = combo.zonas[0];
-          return `
-            <a href="zona.html?id=${primeraZona}" class="tarjeta" style="display:block; margin-bottom:10px;">
-              <strong>${combo.nombre}</strong>
-              <p class="texto-suave" style="margin:4px 0 0 0;">${nombresZonas} · ${combo.minutos} min</p>
-            </a>
-          `;
-        }).join('');
-        html += `
-          <h2 style="margin-top:24px;">Rutinas combinadas para ti</h2>
-          ${combosHtml}
-        `;
+      // ---- Estado de cada zona: descanso y próximo nivel ----
+      const tieneAcceso = usuario.rol === 'admin' || usuario.estado_suscripcion === 'activo';
+      const progreso = await obtenerTodoElProgreso(usuario.id);
+      const hoy = hoyISO();
+      function infoZona(z) {
+        const comp = (progreso[z.id] || {}).completados || {};
+        const fechas = Object.values(comp).filter(Boolean).sort();
+        const ultima = fechas.length ? fechas[fechas.length - 1] : null;
+        const dias = ultima ? diasEntre(ultima, hoy) : null;
+        const descanso = (ultima && usuario.rol !== 'admin') ? Math.max(DIAS_DESCANSO - dias, 0) : 0;
+        const hechos = Object.keys(comp).length;
+        return {
+          accesible: !z.premium || tieneAcceso,
+          hechos,
+          descanso,
+          vuelve: descanso > 0 ? sumarDiasISO(ultima, DIAS_DESCANSO) : null,
+          proximo: Math.min(hechos + 1, 5),
+        };
       }
+      const fechaCorta = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+
+      // ---- ¿Dónde te duele hoy? ----
+      html += `
+        <h2 style="margin-top:24px;">¿Dónde te duele hoy?</h2>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          ${DONDE_DUELE.map(([texto, id]) => `<a href="zona.html?id=${id}" class="etiqueta" style="background:#fff; color:var(--negro); border:1.5px solid #cfc7b8; padding:8px 12px; font-size:13px; text-decoration:none;">${texto}</a>`).join('')}
+        </div>`;
+
+      // ---- Tu plan de hoy (solo si ya trabajó alguna zona) ----
+      const conAvance = ZONAS.map(z => ({ z, i: infoZona(z) })).filter(x => x.i.hechos > 0 && x.i.accesible);
+      if (conAvance.length > 0) {
+        const listas = conAvance.filter(x => x.i.descanso === 0);
+        const descansando = conAvance.filter(x => x.i.descanso > 0);
+        html += `
+          <h2 style="margin-top:24px;">Tu plan de hoy</h2>
+          <div class="tarjeta">
+            ${listas.length ? `<p style="margin:0 0 6px;"><strong>Hoy puedes trabajar:</strong></p>` + listas.map(x =>
+              `<a href="zona.html?id=${x.z.id}" style="display:block; padding:6px 0; text-decoration:none; color:var(--negro);">▶ ${x.z.nombre} <span class="texto-suave">· ${x.i.hechos >= 5 ? 'rutina completa' : 'Nivel ' + x.i.proximo}</span></a>`).join('') : '<p style="margin:0 0 6px;">Hoy tus zonas están descansando. Puedes probar otra zona o hacer un estiramiento suave.</p>'}
+            ${descansando.length ? `<p style="margin:12px 0 6px;"><strong>Descansando:</strong></p>` + descansando.map(x =>
+              `<div class="texto-suave" style="padding:3px 0;">🌿 ${x.z.nombre} · vuelve el ${fechaCorta(x.i.vuelve)}</div>`).join('') : ''}
+          </div>`;
+      }
+
+      // ---- Rutinas para tu día (desde el día 1) ----
+      const rutinasHtml = RUTINAS_COMBINADAS.map(combo => {
+        const zs = combo.zonas.map(id => obtenerZonaPorId(id)).filter(Boolean);
+        const chips = zs.map(z => {
+          const i = infoZona(z);
+          const marca = !i.accesible ? ' 🔒' : (i.descanso > 0 ? ' 🌿' : '');
+          return `<span class="texto-suave" style="font-size:13px;">${z.nombre}${marca}</span>`;
+        }).join(' + ');
+        const minutos = zs.reduce((t, z) => t + (parseInt(z.duracion, 10) || 8), 0);
+        const listas = zs.filter(z => { const i = infoZona(z); return i.accesible && i.descanso === 0; });
+        let boton;
+        if (listas.length > 0) {
+          const ruta = listas.slice(1).map(z => z.id).join(',');
+          boton = `<a href="zona.html?id=${listas[0].id}${ruta ? '&ruta=' + ruta : ''}" class="boton boton-secundario" style="margin-top:10px;">Empezar esta rutina</a>`;
+        } else if (zs.some(z => !infoZona(z).accesible)) {
+          boton = `<a href="planes.html" class="boton boton-secundario" style="margin-top:10px;">Incluye zonas Premium · ver planes</a>`;
+        } else {
+          boton = `<p class="texto-suave" style="margin:10px 0 0; font-size:13px;">🌿 Hoy estas zonas descansan.</p>`;
+        }
+        return `
+          <div class="tarjeta" style="margin-bottom:10px;">
+            <strong>${combo.nombre}</strong>
+            <p style="margin:4px 0 0;">${chips}</p>
+            <p class="texto-suave" style="margin:4px 0 0; font-size:13px;">Unos ${minutos} minutos en total · cada zona trae su calentamiento y su estiramiento</p>
+            ${boton}
+          </div>`;
+      }).join('');
+      html += `<h2 style="margin-top:24px;">Rutinas para tu día</h2>${rutinasHtml}`;
 
       contenedorExtra.innerHTML = html;
     }

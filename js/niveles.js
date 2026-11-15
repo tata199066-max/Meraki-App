@@ -3,9 +3,9 @@
   (tabla progreso_niveles), y lectura de los pasos reales de cada nivel desde
   la base de datos (tabla pasos_zona, protegida con Row Level Security).
 
-  Regla: el Nivel 1 de cada zona siempre está disponible. Al completarlo,
-  se guarda esa fecha, y los siguientes niveles se desbloquean cuando pasan
-  los días indicados en DIAS_NIVEL (0, 3, 7, 14, 21) contados desde esa fecha.
+  Regla: el Nivel 1 de cada zona siempre está disponible. Cada nivel se abre al
+  completar el anterior y dejar descansar el músculo DIAS_DESCANSO días (3) desde
+  la última sesión de esa zona.
 
   Una cuenta "admin" ve todos los niveles desbloqueados de inmediato, para
   que Mary pueda revisar todo el contenido.
@@ -26,13 +26,22 @@ function obtenerNivelId(zonaId, numero) {
 async function obtenerPasosNivel(zonaId, numero) {
   const nivelId = obtenerNivelId(zonaId, numero);
   if (!nivelId) return [];
-  const { data, error } = await supabase
+  // "porque" es la explicación de cada paso. Si esa columna todavía no existe en la
+  // base de datos, se piden los pasos sin ella para que la app nunca se rompa.
+  let respuesta = await supabase
     .from('pasos_zona')
-    .select('titulo, detalle, segundos')
+    .select('titulo, detalle, segundos, porque')
     .eq('nivel_id', nivelId)
     .order('orden', { ascending: true });
-  if (error || !data) return [];
-  return data;
+  if (respuesta.error) {
+    respuesta = await supabase
+      .from('pasos_zona')
+      .select('titulo, detalle, segundos')
+      .eq('nivel_id', nivelId)
+      .order('orden', { ascending: true });
+  }
+  if (respuesta.error || !respuesta.data) return [];
+  return respuesta.data;
 }
 
 async function obtenerEstadoZonaCompleto(usuarioId, zonaId) {
@@ -62,33 +71,56 @@ function diasEntre(fechaA, fechaB) {
   return Math.floor((b - a) / msPorDia);
 }
 
+function sumarDiasISO(fechaISO, dias) {
+  const f = new Date(fechaISO + 'T00:00:00');
+  f.setDate(f.getDate() + dias);
+  return fechaLocalISO(f);
+}
+
 /*
   Devuelve, para cada nivel de la zona, si está disponible, completado,
-  y cuántos días faltan para desbloquearse.
+  por qué está bloqueado y cuándo se abre.
+
+  Reglas (descanso del músculo):
+  - Un nivel solo se abre si ya se completó el anterior (el Nivel 1 siempre).
+  - Después de cualquier sesión de esa zona, el músculo descansa DIAS_DESCANSO
+    días: hoy domingo -> vuelves el miércoles. Esto aplica también para repetir
+    un nivel ya hecho.
+  - Una cuenta admin lo ve todo abierto.
 */
 async function obtenerEstadoNiveles(usuario, zona) {
   const estado = await obtenerEstadoZonaCompleto(usuario.id, zona.id);
   const esAdmin = usuario.rol === 'admin';
   const hoy = hoyISO();
 
+  const fechas = Object.values(estado.completados || {}).filter(Boolean).sort();
+  const ultimaSesion = fechas.length ? fechas[fechas.length - 1] : null;
+  const diasDesdeUltima = ultimaSesion ? diasEntre(ultimaSesion, hoy) : null;
+  const descansoRestante = ultimaSesion ? Math.max(DIAS_DESCANSO - diasDesdeUltima, 0) : 0;
+  const fechaDescanso = descansoRestante > 0 ? sumarDiasISO(ultimaSesion, DIAS_DESCANSO) : null;
+
   return zona.niveles.map((nivel, indice) => {
     const completado = !!estado.completados[nivel.numero];
-    let disponible;
-    let diasFaltantes = 0;
+    const anteriorHecho = nivel.numero === 1 || !!estado.completados[nivel.numero - 1];
 
-    if (esAdmin || nivel.numero === 1) {
-      disponible = true;
-    } else if (!estado.fechaNivel1) {
-      disponible = false;
-      diasFaltantes = DIAS_NIVEL[indice];
-    } else {
-      const diasPasados = diasEntre(estado.fechaNivel1, hoy);
-      const faltan = DIAS_NIVEL[indice] - diasPasados;
-      disponible = faltan <= 0;
-      diasFaltantes = Math.max(faltan, 0);
+    let disponible = true;
+    let motivo = null;
+    let diasFaltantes = 0;
+    let fechaDisponible = null;
+
+    if (!esAdmin) {
+      if (!anteriorHecho) {
+        disponible = false;
+        motivo = 'anterior';
+      } else if (descansoRestante > 0) {
+        disponible = false;
+        motivo = 'descanso';
+        diasFaltantes = descansoRestante;
+        fechaDisponible = fechaDescanso;
+      }
     }
 
-    return { nivel, indice, completado, disponible, diasFaltantes };
+    return { nivel, indice, completado, disponible, motivo, diasFaltantes, fechaDisponible };
   });
 }
 
