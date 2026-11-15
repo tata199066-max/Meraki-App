@@ -53,10 +53,10 @@
     </div>
 
     <div class="contenido">
-      <p class="texto-suave">Elige una zona del cuerpo para ver la técnica paso a paso.</p>
-      <div class="mensaje-aviso">
-        🖐️ La mayoría de las técnicas se hacen con las manos. Las zonas marcadas con 🎾 son más difíciles de alcanzar tú sola: se trabajan con una pelota de tenis (o puedes pedirle ayuda a alguien). En cada paso te explicamos cómo.
-      </div>
+      <h2 style="margin-top:4px;">¿Dónde te duele hoy?</h2>
+      <p class="texto-suave" style="margin-top:0;">Toca el lugar y empieza.</p>
+      <div id="donde-duele" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;"></div>
+      <p class="texto-suave" style="font-size:13px;">🎾 = se hace con una pelota de tenis. Si algo duele fuerte, para.</p>
       <div id="lista-bloques"></div>
     </div>
   </div>
@@ -75,8 +75,16 @@
         usuarioAutomasaje.rol === 'admin' ||
         usuarioAutomasaje.estado_suscripcion === 'activo';
 
+      const DONDE_DUELE = [
+        ['Cuello', 'trapecio'], ['Nuca', 'suboccipital'], ['Cabeza / sienes', 'temporal'], ['Mandíbula', 'mandibula'],
+        ['Hombros', 'hombro'], ['Espalda alta', 'omoplatos'], ['Espalda media', 'dorsal'], ['Espalda baja', 'lumbar'],
+        ['Cadera / glúteo', 'piriforme'], ['Pantorrillas', 'pantorrillas'], ['Pies', 'planta_pie'],
+        ['Antebrazos', 'antebrazo'], ['Manos y muñecas', 'mano_muneca'], ['Pecho', 'pectorales'], ['Abdomen', 'abdomen'],
+      ];
+      document.getElementById('donde-duele').innerHTML = DONDE_DUELE.map(([texto, id]) =>
+        `<a href="zona.html?id=${id}" class="etiqueta" style="background:#fff; color:var(--negro); border:1.5px solid #cfc7b8; padding:10px 14px; font-size:14px; text-decoration:none;">${texto}</a>`).join('');
       const contenedor = document.getElementById('lista-bloques');
-      let html = '';
+      let html = '<h2 style="margin-top:4px;">O elige de la lista</h2>';
       for (const bloque of BLOQUES) {
         html += `<h2 class="bloque-titulo">${bloque}</h2>`;
         const zonasDelBloque = ZONAS.filter(z => z.bloque === bloque);

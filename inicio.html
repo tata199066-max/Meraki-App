@@ -66,30 +66,32 @@
         <div style="font-size:28px;">🔥</div>
         <div>
           <div style="font-weight:700; font-family:var(--fuente-titulo); font-size:20px;" id="texto-racha">0 días de constancia</div>
-          <div class="texto-suave">Cada día que cuidas tu cuerpo suma. Si descansas o faltas un día, no se borra nada.</div>
+          <div class="texto-suave">Si faltas un día, no se borra nada.</div>
         </div>
       </div>
 
       <div class="tarjeta" id="tarjeta-como-funciona" hidden>
-        <h3 style="margin-top:0;">Así funciona Meraki, en 3 pasos</h3>
-        <p style="margin-bottom:6px;"><strong>1. Escoge una zona.</strong> Toca "Empezar ahora" en tu recomendación, o entra a "Automasaje" y elige la parte del cuerpo que quieres aliviar.</p>
-        <p style="margin-bottom:6px;"><strong>2. Sigue cada paso.</strong> Lee lo que dice, mira la imagen y toca "Iniciar". El cronómetro cuenta el tiempo de ese paso. Cuando suene, toca "Siguiente paso".</p>
-        <p style="margin-bottom:10px;"><strong>3. Cuéntanos cómo te sentiste.</strong> Al terminar, la app te pregunta y te sugiere la siguiente zona.</p>
-        <p class="texto-suave" style="margin-bottom:10px;">Si no entiendes una palabra o no sabes dónde poner la mano o la pelota, lee el paso completo: dice paso a paso dónde va. Si algo duele fuerte, para.</p>
+        <h3 style="margin-top:0;">Así se usa Meraki</h3>
+        <p style="margin-bottom:6px;"><strong>1.</strong> Toca <strong>"Empezar ahora"</strong>.</p>
+        <p style="margin-bottom:6px;"><strong>2.</strong> Lee el paso, mira la foto y toca <strong>"Iniciar"</strong>. El reloj te avisa cuando termina.</p>
+        <p style="margin-bottom:10px;"><strong>3.</strong> Al final descansas y la app te dice cuándo volver.</p>
         <button class="boton boton-secundario" id="boton-entendido">Entendido</button>
       </div>
 
-      <h2 style="margin-top:24px;">Tu recomendación de hoy</h2>
+      <h2 style="margin-top:24px;">Empieza aquí</h2>
       <div class="tarjeta" id="tarjeta-recomendacion">
         <!-- se llena por JS -->
       </div>
 
       <div id="tarjetas-extra"></div>
 
-      <h2 style="margin-top:28px;">Explorar</h2>
+      <h2 style="margin-top:28px;">¿Qué quieres hacer?</h2>
       <div class="menu-grid">
-        <a href="automasaje.html" class="menu-item">
-          <span class="icono">💆</span> Automasaje
+        <a href="automasaje.html" class="menu-item" style="grid-column: span 2;">
+          <span class="icono">💆</span> Automasaje: elige dónde te duele
+        </a>
+        <a href="rutinas.html" class="menu-item">
+          <span class="icono">⏱️</span> Rutinas
         </a>
         <a href="estiramientos.html" class="menu-item">
           <span class="icono">🧘</span> Estiramientos
@@ -101,7 +103,7 @@
           <span class="icono">📈</span> Mi progreso
         </a>
         <a href="seguridad.html" class="menu-item" id="menu-seguridad" style="grid-column: span 2;">
-          <span class="icono">🛡️</span> Seguridad y contraindicaciones
+          <span class="icono">🛡️</span> Seguridad: cuándo NO hacerlo
         </a>
         <a href="admin.html" class="menu-item" id="menu-admin" style="grid-column: span 2; display:none;">
           <span class="icono">🗂️</span> Panel de administrador
@@ -116,21 +118,6 @@
   <script src="js/zonas.js"></script>
   <script src="js/niveles.js"></script>
   <script>
-    // Rutinas para tu día: se arman con las zonas que ya existen. Cada zona trae su calentamiento y su estiramiento.
-    const RUTINAS_COMBINADAS = [
-      { nombre: 'Pausa de oficina', zonas: ['trapecio', 'antebrazo', 'pectorales'] },
-      { nombre: 'Antes de dormir: soltar el estrés', zonas: ['trapecio', 'suboccipital', 'mandibula', 'abdomen'] },
-      { nombre: 'Después de manejar', zonas: ['trapecio', 'lumbar', 'pantorrillas'] },
-      { nombre: 'Piernas y pies cansados', zonas: ['pantorrillas', 'planta_pie'] },
-      { nombre: 'Espalda completa', zonas: ['omoplatos', 'dorsal', 'lumbar'] },
-    ];
-    // Para "¿Dónde te duele hoy?": texto que ve la persona -> zona de la app.
-    const DONDE_DUELE = [
-      ['Cuello', 'trapecio'], ['Nuca', 'suboccipital'], ['Cabeza / sienes', 'temporal'], ['Mandíbula', 'mandibula'],
-      ['Hombros', 'hombro'], ['Espalda alta', 'omoplatos'], ['Espalda media', 'dorsal'], ['Espalda baja', 'lumbar'],
-      ['Cadera / glúteo', 'piriforme'], ['Pantorrillas', 'pantorrillas'], ['Pies', 'planta_pie'],
-      ['Antebrazos', 'antebrazo'], ['Manos y muñecas', 'mano_muneca'], ['Pecho', 'pectorales'], ['Abdomen', 'abdomen'],
-    ];
     const HITOS_RACHA = [30, 90, 180, 365];
 
     async function iniciarPantalla() {
@@ -186,15 +173,14 @@
           : '<span class="etiqueta etiqueta-gratis">Gratis</span>';
         const notaSiguiente = zonaPremiumSiguiente ? `
           <p class="texto-suave" style="margin:14px 0 0; font-size:13px;">
-            Tu zona ideal es <strong>${zonaPremiumSiguiente.nombre}</strong> (Premium).
-            Empieza por esta y desbloquea la otra cuando quieras.
+            Tu zona ideal es <strong>${zonaPremiumSiguiente.nombre}</strong> (Premium). Empieza por esta.
           </p>` : '';
         tarjeta.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
             <h3 style="margin-bottom:0;">${zonaRecomendada.nombre}</h3>
             ${etiqueta}
           </div>
-          <p class="texto-suave" style="margin-bottom:14px;">${zonaRecomendada.porQue}</p>
+          <p class="texto-suave" style="margin-bottom:14px;">${zonaRecomendada.duracion ? 'Unos ' + zonaRecomendada.duracion + ' minutos, paso a paso, con reloj.' : 'Paso a paso, con reloj.'}</p>
           <a href="zona.html?id=${zonaRecomendada.id}" class="boton boton-primario">Empezar ahora</a>
           ${notaSiguiente}
         `;
@@ -238,7 +224,7 @@
         localStorage.setItem(claveReporte, mesActual);
         const stats = await calcularEstadisticasMensuales(usuario.id);
         const zonaTop = stats.zonaTop ? obtenerZonaPorId(stats.zonaTop) : null;
-        html += `
+        if (stats.sesiones > 0) html += `
           <div class="tarjeta" style="margin-top:16px;">
             <span class="texto-suave" style="font-weight:700;">Tu reporte de este mes</span>
             <p style="margin:8px 0 4px 0;">✅ ${stats.sesiones} sesiones completadas</p>
@@ -269,13 +255,6 @@
       }
       const fechaCorta = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
 
-      // ---- ¿Dónde te duele hoy? ----
-      html += `
-        <h2 style="margin-top:24px;">¿Dónde te duele hoy?</h2>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          ${DONDE_DUELE.map(([texto, id]) => `<a href="zona.html?id=${id}" class="etiqueta" style="background:#fff; color:var(--negro); border:1.5px solid #cfc7b8; padding:8px 12px; font-size:13px; text-decoration:none;">${texto}</a>`).join('')}
-        </div>`;
-
       // ---- Tu plan de hoy (solo si ya trabajó alguna zona) ----
       const conAvance = ZONAS.map(z => ({ z, i: infoZona(z) })).filter(x => x.i.hechos > 0 && x.i.accesible);
       if (conAvance.length > 0) {
@@ -290,35 +269,6 @@
               `<div class="texto-suave" style="padding:3px 0;">🌿 ${x.z.nombre} · vuelve el ${fechaCorta(x.i.vuelve)}</div>`).join('') : ''}
           </div>`;
       }
-
-      // ---- Rutinas para tu día (desde el día 1) ----
-      const rutinasHtml = RUTINAS_COMBINADAS.map(combo => {
-        const zs = combo.zonas.map(id => obtenerZonaPorId(id)).filter(Boolean);
-        const chips = zs.map(z => {
-          const i = infoZona(z);
-          const marca = !i.accesible ? ' 🔒' : (i.descanso > 0 ? ' 🌿' : '');
-          return `<span class="texto-suave" style="font-size:13px;">${z.nombre}${marca}</span>`;
-        }).join(' + ');
-        const minutos = zs.reduce((t, z) => t + (parseInt(z.duracion, 10) || 8), 0);
-        const listas = zs.filter(z => { const i = infoZona(z); return i.accesible && i.descanso === 0; });
-        let boton;
-        if (listas.length > 0) {
-          const ruta = listas.slice(1).map(z => z.id).join(',');
-          boton = `<a href="zona.html?id=${listas[0].id}${ruta ? '&ruta=' + ruta : ''}" class="boton boton-secundario" style="margin-top:10px;">Empezar esta rutina</a>`;
-        } else if (zs.some(z => !infoZona(z).accesible)) {
-          boton = `<a href="planes.html" class="boton boton-secundario" style="margin-top:10px;">Incluye zonas Premium · ver planes</a>`;
-        } else {
-          boton = `<p class="texto-suave" style="margin:10px 0 0; font-size:13px;">🌿 Hoy estas zonas descansan.</p>`;
-        }
-        return `
-          <div class="tarjeta" style="margin-bottom:10px;">
-            <strong>${combo.nombre}</strong>
-            <p style="margin:4px 0 0;">${chips}</p>
-            <p class="texto-suave" style="margin:4px 0 0; font-size:13px;">Unos ${minutos} minutos en total · cada zona trae su calentamiento y su estiramiento</p>
-            ${boton}
-          </div>`;
-      }).join('');
-      html += `<h2 style="margin-top:24px;">Rutinas para tu día</h2>${rutinasHtml}`;
 
       contenedorExtra.innerHTML = html;
     }

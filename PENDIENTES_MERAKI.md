@@ -24,6 +24,10 @@ SQL listos (ejecutar en este orden JUSTO al publicar el código): 14_agregar_por
 Código local: vista previa Premium en zona.js, fotos del piriforme nuevas (images/pir2-*.jpg, sin la barra "NIVEL · PASO"), estiramiento figura 4 (images/est-cadera.png), `duracion` por zona en zonas.js.
 FALTA todavía: tabla Gratis vs Premium en planes.html; "Tu plan de hoy"; botones por situación; ¿Dónde te duele hoy?; escala de dolor 0-10; avisos prótesis (quiz y Seguridad); rutinas combinadas; masaje en pareja y estiramientos en formato nuevo; prueba completa con base real; revisión de Mary de los textos.
 
+## PUBLICADO el 15 nov 2026 (~12:40): commit 75eb1f5 (15 créditos Netlify, quedan ~270)
+Supabase ejecutado: 14 (columna porque), 21 (columnas de molestia), 15+17+18, 19+20+16. Verificado: 561 pasos, 561 con porque, 75 niveles, zonas gratis = trapecio, pantorrillas, antebrazo, pectorales.
+Pendiente después: masajes en pareja y estiramientos en formato nuevo; videos "Ver cómo se hace" (Mary); probar con sesión real de Mary (admin) y una cuenta gratis; versión corta de rutinas combinadas (24 min); subir precios Hotmart tras 50 cupos o 30 nov; Netlify badge.
+
 ## Regla para cuidar los créditos
 - **Textos de pasos (base de datos Supabase):** se cambian al instante y NO gastan créditos de Netlify.
 - **Código y fotos nuevas:** cada publicación gasta 15 créditos de Netlify. Se juntan en **un solo lote** y se publican una vez.

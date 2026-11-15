@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16.png" />
+  <link rel="apple-touch-icon" href="images/icono-apple-touch.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#f0e5cf" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Meraki App" />
+  <meta property="og:title" content="Meraki App — Estética &amp; Bienestar" />
+  <meta property="og:description" content="Guía de bienestar con técnicas reales de automasaje para aliviar la tensión muscular del día a día." />
+  <meta property="og:image" content="https://meraki-app1.netlify.app/images/og-portada.png" />
+  <title>Meraki App — Rutinas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .zona-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--blanco);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--sombra);
+      margin-bottom: 10px;
+      text-decoration: none;
+      color: var(--negro);
+    }
+    .zona-item .nombre-zona {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .bloque-titulo {
+      margin-top: 26px;
+      margin-bottom: 12px;
+    }
+    .bloque-titulo:first-of-type {
+      margin-top: 8px;
+    }
+  </style>
+  <script src="js/meta-pixel.js"></script>
+</head>
+<body>
+  <div class="pantalla">
+    <div class="barra-superior">
+      <button class="boton-atras" onclick="window.location.href='inicio.html'" aria-label="Atrás">&#8592;</button>
+      <span class="titulo-barra">Rutinas</span>
+    </div>
+
+    <div class="contenido">
+      <p class="texto-suave" style="margin-top:0;">Una rutina junta varias zonas, una después de la otra. Toca <strong>"Empezar"</strong> y la app te lleva de una a otra.</p>
+      <div id="lista-rutinas"><p class="texto-suave">Cargando...</p></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/zonas.js"></script>
+  <script src="js/niveles.js"></script>
+  <script>
+    // Las rutinas se arman con las zonas que ya existen. Cada zona trae su calentamiento y su estiramiento.
+    const RUTINAS_COMBINADAS = [
+      { nombre: 'Pausa de oficina', zonas: ['trapecio', 'antebrazo', 'pectorales'] },
+      { nombre: 'Antes de dormir: soltar el estrés', zonas: ['trapecio', 'suboccipital', 'mandibula', 'abdomen'] },
+      { nombre: 'Después de manejar', zonas: ['trapecio', 'lumbar', 'pantorrillas'] },
+      { nombre: 'Piernas y pies cansados', zonas: ['pantorrillas', 'planta_pie'] },
+      { nombre: 'Espalda completa', zonas: ['omoplatos', 'dorsal', 'lumbar'] },
+    ];
+
+    (async function iniciar() {
+      const usuario = await requiereSesion();
+      if (!usuario) return;
+      const tieneAcceso = usuario.rol === 'admin' || usuario.estado_suscripcion === 'activo';
+      const progreso = await obtenerTodoElProgreso(usuario.id);
+      const hoy = hoyISO();
+      function infoZona(z) {
+        const comp = (progreso[z.id] || {}).completados || {};
+        const fechas = Object.values(comp).filter(Boolean).sort();
+        const ultima = fechas.length ? fechas[fechas.length - 1] : null;
+        const dias = ultima ? diasEntre(ultima, hoy) : null;
+        const descanso = (ultima && usuario.rol !== 'admin') ? Math.max(DIAS_DESCANSO - dias, 0) : 0;
+        return { accesible: !z.premium || tieneAcceso, descanso };
+      }
+      const html = RUTINAS_COMBINADAS.map(combo => {
+        const zs = combo.zonas.map(id => obtenerZonaPorId(id)).filter(Boolean);
+        const chips = zs.map(z => {
+          const i = infoZona(z);
+          const marca = !i.accesible ? ' 🔒' : (i.descanso > 0 ? ' 🌿' : '');
+          return `<span class="texto-suave" style="font-size:13px;">${z.nombre}${marca}</span>`;
+        }).join(' + ');
+        const minutos = zs.reduce((t, z) => t + (parseInt(z.duracion, 10) || 8), 0);
+        const listas = zs.filter(z => { const i = infoZona(z); return i.accesible && i.descanso === 0; });
+        let boton;
+        if (listas.length > 0) {
+          const ruta = listas.slice(1).map(z => z.id).join(',');
+          boton = `<a href="zona.html?id=${listas[0].id}${ruta ? '&ruta=' + ruta : ''}" class="boton boton-primario" style="margin-top:10px;">Empezar</a>`;
+        } else if (zs.some(z => !infoZona(z).accesible)) {
+          boton = `<a href="planes.html" class="boton boton-secundario" style="margin-top:10px;">Incluye zonas Premium · ver planes</a>`;
+        } else {
+          boton = `<p class="texto-suave" style="margin:10px 0 0; font-size:13px;">🌿 Hoy estas zonas descansan. Vuelve en unos días.</p>`;
+        }
+        return `
+          <div class="tarjeta" style="margin-bottom:12px;">
+            <strong>${combo.nombre}</strong>
+            <p style="margin:4px 0 0;">${chips}</p>
+            <p class="texto-suave" style="margin:4px 0 0; font-size:13px;">Unos ${minutos} minutos en total</p>
+            ${boton}
+          </div>`;
+      }).join('');
+      document.getElementById('lista-rutinas').innerHTML = html + '<p class="texto-suave" style="font-size:13px;">🔒 = es Premium · 🌿 = ese músculo está descansando hoy.</p>';
+    })();
+  </script>
+</body>
+</html>
