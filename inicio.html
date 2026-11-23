@@ -83,6 +83,8 @@
         <!-- se llena por JS -->
       </div>
 
+      <div id="tarjeta-instalar"></div>
+
       <div id="tarjetas-extra"></div>
 
       <h2 style="margin-top:28px;">¿Qué quieres hacer?</h2>
@@ -117,6 +119,10 @@
   <script src="js/data.js"></script>
   <script src="js/zonas.js"></script>
   <script src="js/niveles.js"></script>
+  <script src="js/instalar-app.js"></script>
+  <script>
+    try { montarTarjetaInstalar('tarjeta-instalar', { cerrable: true }); } catch (e) {}
+  </script>
   <script>
     const HITOS_RACHA = [30, 90, 180, 365];
 
@@ -168,9 +174,7 @@
         }
 
         const tarjeta = document.getElementById('tarjeta-recomendacion');
-        const etiqueta = zonaRecomendada.premium
-          ? '<span class="etiqueta etiqueta-premium">Premium</span>'
-          : '<span class="etiqueta etiqueta-gratis">Gratis</span>';
+        const etiqueta = '';
         const notaSiguiente = zonaPremiumSiguiente ? `
           <p class="texto-suave" style="margin:14px 0 0; font-size:13px;">
             Tu zona ideal es <strong>${zonaPremiumSiguiente.nombre}</strong> (Premium). Empieza por esta.

@@ -104,22 +104,14 @@
       <button class="boton boton-primario boton-quiero-plan" id="boton-quiero-plan">Quiero mi plan</button>
 
       <div class="incluye-caja">
-        <h2>Qué incluye cada uno</h2>
+        <h2>Qué incluye tu plan</h2>
         <div class="incluye-col">
-          <h3>Gratis, para empezar hoy</h3>
           <ul>
-            <li><strong>4 zonas completas</strong>, con sus 5 niveles: Trapecio (cuello y hombros), Pantorrillas, Antebrazo y Pecho.</li>
-            <li>1 estiramiento (cuello y hombros) y 1 masaje en pareja (cuello y hombros).</li>
-            <li>Tu cuestionario, tu recomendación y la sección de Seguridad.</li>
-          </ul>
-        </div>
-        <div class="incluye-col incluye-premium">
-          <h3>Premium: todo lo demás</h3>
-          <ul>
-            <li><strong>11 zonas más:</strong> Piriforme (falsa ciática), Espalda baja, Mandíbula, Nuca, Sien, Hombro, Espalda alta (omóplatos y dorsal), Planta del pie, Mano y muñeca y Abdomen.</li>
-            <li>5 estiramientos más y 7 masajes en pareja más.</li>
+            <li><strong>Las 15 zonas del cuerpo</strong>, cada una con 5 niveles que trabajan puntos distintos.</li>
+            <li><strong>Estiramientos y masajes en pareja.</strong></li>
             <li>En cada técnica: cronómetro, imagen de cada paso y <strong>explicación de por qué se hace así</strong>.</li>
             <li>Sesiones guiadas, con calentamiento y estiramiento, y la fecha en que tu músculo ya descansó y puedes volver.</li>
+            <li>Rutinas para tu día, tu progreso y tu plan de hoy.</li>
             <li>Pago único por el tiempo que elijas, sin renovación automática.</li>
           </ul>
         </div>
@@ -134,7 +126,11 @@
         Garantía de 7 días. Pagas de forma segura por Hotmart, con Nequi, Bancolombia, PSE o tarjeta.
       </p>
 
-      <a href="inicio.html" class="planes-omitir">Seguir explorando gratis por ahora</a>
+      <div class="planes-aviso-correo" style="margin-top:22px;">
+        <strong>¿Ya pagaste?</strong> Tu acceso se activa solo en unos minutos.
+        <button class="boton boton-secundario" id="boton-ya-pague" style="margin-top:8px; width:100%;">Ya pagué, quiero entrar</button>
+        <div id="mensaje-ya-pague" style="margin-top:8px; font-size:13px;"></div>
+      </div>
     </div>
   </div>
 
@@ -259,6 +255,17 @@
     dibujarPlanes();
     iniciarCuentaRegresiva();
 
+    document.getElementById('boton-ya-pague').addEventListener('click', async () => {
+      const mensaje = document.getElementById('mensaje-ya-pague');
+      mensaje.textContent = 'Revisando tu pago...';
+      const usuario = await obtenerUsuarioActual();
+      if (usuario && (usuario.estado_suscripcion === 'activo' || usuario.rol === 'admin')) {
+        window.location.href = 'inicio.html';
+      } else {
+        mensaje.textContent = 'Todavía no vemos tu pago. Puede tardar unos minutos. Revisa que hayas pagado con el mismo correo con el que te registraste, y toca de nuevo en un rato.';
+      }
+    });
+
     (async function cargarCupos() {
       try {
         const { data, error } = await supabase.rpc('cupos_lanzamiento');
@@ -284,6 +291,7 @@
       const usuario = await obtenerUsuarioActual();
       if (!usuario) return;
       correoUsuario = usuario.email || '';
+      if (usuario.estado_suscripcion === 'activo' && usuario.rol !== 'admin') { window.location.href = 'inicio.html'; return; }
 
       const resp = await obtenerRespuestasQuiz(usuario.id);
       const zonas = resp && resp.zonas_dolor;

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16.png" />
+  <link rel="apple-touch-icon" href="images/icono-apple-touch.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#f0e5cf" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Meraki App" />
+  <meta property="og:title" content="Meraki App — Estética &amp; Bienestar" />
+  <meta property="og:description" content="Guía de bienestar con técnicas reales de automasaje para aliviar la tensión muscular del día a día." />
+  <meta property="og:image" content="https://meraki-app1.netlify.app/images/og-portada.png" />
+  <title>Meraki App — Tu plan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .zona-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--blanco);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--sombra);
+      margin-bottom: 10px;
+      text-decoration: none;
+      color: var(--negro);
+    }
+    .zona-item .nombre-zona {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .bloque-titulo {
+      margin-top: 26px;
+      margin-bottom: 12px;
+    }
+    .bloque-titulo:first-of-type {
+      margin-top: 8px;
+    }
+  </style>
+  <script src="js/meta-pixel.js"></script>
+</head>
+<body>
+  <div class="pantalla">
+    <div class="barra-superior">
+      <span class="titulo-barra">Tu plan</span>
+    </div>
+
+    <div class="contenido">
+      <h1 style="margin-bottom:4px;" id="titulo-plan">Esto armamos para ti</h1>
+      <p class="texto-suave" style="margin-top:0;" id="subtitulo-plan">Según lo que nos contaste, este es tu plan.</p>
+
+      <div id="bloque-zonas"></div>
+
+      <div class="tarjeta" id="bloque-estiramientos" hidden>
+        <strong>🧘 Estiramientos para ti</strong>
+        <ul id="lista-estiramientos" style="margin:8px 0 0 18px; line-height:1.6;"></ul>
+      </div>
+
+      <div class="tarjeta tarjeta-lavanda" id="bloque-te" hidden>
+        <strong>🍵 Para cerrar tu día</strong>
+        <p style="margin:6px 0 2px;" id="te-nombre"></p>
+        <p class="texto-suave" style="margin:0; font-size:13px;" id="te-detalle"></p>
+        <p class="texto-suave" style="margin:8px 0 0; font-size:12px;">Esto no reemplaza una consulta médica. Si tienes dudas, consulta a tu médico.</p>
+      </div>
+
+      <div class="tarjeta">
+        <strong>Cada técnica trae:</strong>
+        <ul style="margin:6px 0 0 18px; line-height:1.6;">
+          <li>Calentamiento, la técnica y un estiramiento de la zona.</li>
+          <li>Un reloj que te guía y una imagen de cada paso.</li>
+          <li>La explicación de <strong>por qué</strong> se hace así.</li>
+          <li>El aviso de cuándo volver, para que tu músculo descanse.</li>
+        </ul>
+      </div>
+
+      <a href="planes.html" class="boton boton-primario" id="boton-ver-planes" style="margin-top:6px;">Ver mis planes y empezar</a>
+      <p class="texto-suave centrado" style="font-size:12px; margin-top:10px;">Pago único, sin renovación automática.</p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/zonas.js"></script>
+  <script src="js/estiramientos.js"></script>
+  <script src="js/bebidas.js"></script>
+  <script>
+    // Qué estiramiento acompaña a cada zona (los que ya existen en la app).
+    const ESTIRAMIENTO_DE_ZONA = {
+      trapecio: 'cuello_hombros_est', suboccipital: 'cuello_hombros_est', temporal: 'cuello_hombros_est', mandibula: 'cuello_hombros_est',
+      hombro: 'cuello_hombros_est', antebrazo: 'cuello_hombros_est', mano_muneca: 'cuello_hombros_est',
+      omoplatos: 'espalda_alta_est', dorsal: 'espalda_alta_est', lumbar: 'espalda_alta_est', abdomen: 'espalda_alta_est',
+      piriforme: 'cadera_est', pantorrillas: 'pantorrilla_est', planta_pie: 'pantorrilla_est', pectorales: 'pecho_est',
+    };
+
+    (async function iniciar() {
+      const usuario = await requiereSesion();
+      if (!usuario) return;
+      const resp = await obtenerRespuestasQuiz(usuario.id);
+
+      // Zonas según lo que marcó en el cuestionario (hasta 3). Si no hay, la más común.
+      let ids = [];
+      if (resp && Array.isArray(resp.zonas_dolor)) {
+        resp.zonas_dolor.forEach(d => { const id = MAPA_DOLOR_A_ZONA[d]; if (id && !ids.includes(id)) ids.push(id); });
+      }
+      if (ids.length === 0) ids = ['trapecio'];
+      ids = ids.slice(0, 3);
+      const zonas = ids.map(id => obtenerZonaPorId(id)).filter(Boolean);
+
+      if (usuario.nombre) document.getElementById('titulo-plan').textContent = usuario.nombre + ', esto armamos para ti';
+
+      document.getElementById('bloque-zonas').innerHTML = zonas.map((z, i) => `
+        <div class="tarjeta">
+          <img src="images/musculo-${z.id.replace(/_/g, '-')}.png" alt="${z.nombre}" style="width:100%; max-height:200px; object-fit:cover; border-radius:12px; margin-bottom:10px;" />
+          <strong style="font-family:var(--fuente-titulo); font-size:18px;">${i === 0 ? 'Empiezas por: ' : ''}${z.nombre}</strong>
+          <p class="texto-suave" style="margin:6px 0 4px; font-size:13px;">5 niveles en unos 12 días${z.duracion ? ', de ' + z.duracion + ' minutos cada uno' : ''}:</p>
+          <ol style="margin:0 0 0 18px; font-size:14px; line-height:1.5;">
+            ${z.niveles.slice(0, 3).map(n => `<li>${n.titulo}</li>`).join('')}
+            <li class="texto-suave">…y 2 niveles más</li>
+          </ol>
+        </div>`).join('');
+
+      // Estiramientos recomendados
+      const estIds = [];
+      ids.forEach(id => { const e = ESTIRAMIENTO_DE_ZONA[id]; if (e && !estIds.includes(e)) estIds.push(e); });
+      const nombresEst = estIds.map(id => (typeof obtenerEstiramientoPorId === 'function' ? obtenerEstiramientoPorId(id) : null)).filter(Boolean).map(e => e.nombre);
+      if (nombresEst.length) {
+        document.getElementById('lista-estiramientos').innerHTML = nombresEst.map(n => `<li>${n}</li>`).join('');
+        document.getElementById('bloque-estiramientos').hidden = false;
+      }
+
+      // Bebida de autocuidado (se filtra por las condiciones que marcó en el cuestionario)
+      try {
+        // Se usa siempre la lista de relajación: sus textos se entienden solos y se filtran por las condiciones del cuestionario.
+        const bebida = await elegirBebida(usuario.id, 'relajacion');
+        document.getElementById('te-nombre').textContent = bebida.nombre;
+        document.getElementById('te-detalle').textContent = bebida.detalle + ' Tómala en la noche, para acostarte más tranquila.';
+        document.getElementById('bloque-te').hidden = false;
+      } catch (e) { /* si no se puede elegir, simplemente no se muestra */ }
+    })();
+  </script>
+</body>
+</html>

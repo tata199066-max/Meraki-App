@@ -129,10 +129,23 @@ async function obtenerUsuarioActual() {
   return obtenerPerfilUsuario(data.session.user.id);
 }
 
+/* Quién puede entrar a la parte de contenido: pago activo o administradora. */
+function tieneAccesoCompleto(usuario) {
+  return !!usuario && (usuario.rol === 'admin' || usuario.estado_suscripcion === 'activo');
+}
+
+/* Pantallas de contenido: sin plan activo, la persona va a ver los planes. */
+const PANTALLAS_CON_PLAN = ['inicio', 'automasaje', 'zona', 'rutinas', 'estiramientos', 'estiramiento', 'pareja', 'masaje-pareja', 'progreso'];
+
 async function requiereSesion() {
   const usuario = await obtenerUsuarioActual();
   if (!usuario) {
     window.location.href = 'login.html';
+    return null;
+  }
+  const pantalla = window.location.pathname.split('/').pop().replace('.html', '');
+  if (PANTALLAS_CON_PLAN.includes(pantalla) && !tieneAccesoCompleto(usuario)) {
+    window.location.href = 'planes.html';
     return null;
   }
   return usuario;

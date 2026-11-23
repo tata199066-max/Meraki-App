@@ -134,9 +134,7 @@ async function render() {
 }
 
 function renderTarjetasInfo() {
-  const etiqueta = zona.premium
-    ? '<span class="etiqueta etiqueta-premium">Premium</span>'
-    : '<span class="etiqueta etiqueta-gratis">Gratis</span>';
+  const etiqueta = '';
 
   const avisoPremium = '';
 

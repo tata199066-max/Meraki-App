@@ -11,7 +11,7 @@ const ESTIRAMIENTOS = [
   {
     id: 'cuello_hombros_est',
     nombre: 'Cuello y hombros',
-    premium: false,
+    premium: true,
     grupo: 'general',
     imagen: 'images/est-cuello-hombros.png',
     contraindicacion: 'Evita si sientes mareo o vértigo al mover el cuello, o dolor que se dispara hacia el brazo.',

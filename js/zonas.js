@@ -23,7 +23,7 @@ const DIAS_NIVEL = [0, 3, 6, 9, 12]; // solo de referencia: día aproximado de c
 const ZONAS = [
   // ===== BLOQUE 1 — Cuello y cabeza =====
   {
-    id: 'trapecio', nombre: 'Trapecio (cuello y hombros)', bloque: 'Cuello y cabeza', premium: false, categoriaEmocional: true, duracion: '9 a 11',
+    id: 'trapecio', nombre: 'Trapecio (cuello y hombros)', bloque: 'Cuello y cabeza', premium: true, categoriaEmocional: true, duracion: '9 a 11',
     porQue: 'Pasar horas con la cabeza inclinada hacia adelante (celular, computadora) o con los hombros subidos por estrés cansa este músculo, que va desde la base de la cabeza hasta la mitad de la espalda. También es la zona donde "guardamos" el estrés: el insomnio, la ansiedad o una época difícil pueden tensarla tanto como una mala postura.',
     datoClinico: 'Es uno de los músculos que más se pone duro en el cuerpo. Cuando está muy tenso, es común sentir una molestia que sube desde el cuello hacia la sien, como un dolor de cabeza de tensión.',
     evitarSi: 'Hinchazón marcada, calor o enrojecimiento en la zona; dolor que baja disparado hacia el brazo.',
@@ -147,7 +147,7 @@ const ZONAS = [
 
   // ===== BLOQUE 4 — Piernas y pies =====
   {
-    id: 'pantorrillas', nombre: 'Pantorrillas', bloque: 'Piernas y pies', premium: false, duracion: '8 a 10', categoriaEmocional: false,
+    id: 'pantorrillas', nombre: 'Pantorrillas', bloque: 'Piernas y pies', premium: true, duracion: '8 a 10', categoriaEmocional: false,
     porQue: 'Estar mucho tiempo de pie o sentado hace que la circulación de las piernas trabaje peor, y la pantorrilla es el músculo que más ayuda a que la sangre suba de vuelta al corazón.',
     datoClinico: 'Por eso se le llama "el segundo corazón". Masajearla siempre de abajo hacia arriba ayuda a esa circulación.',
     evitarSi: 'Hinchazón marcada de un solo lado, calor local o dolor que no parece cansancio normal: puede ser un tema circulatorio.',
@@ -175,7 +175,7 @@ const ZONAS = [
 
   // ===== BLOQUE 5 — Brazo, antebrazo y mano =====
   {
-    id: 'antebrazo', nombre: 'Antebrazo', bloque: 'Brazo, antebrazo y mano', premium: false, duracion: '7 a 10', categoriaEmocional: false,
+    id: 'antebrazo', nombre: 'Antebrazo', bloque: 'Brazo, antebrazo y mano', premium: true, duracion: '7 a 10', categoriaEmocional: false,
     porQue: 'Usar mouse y teclado cansa la parte de arriba del antebrazo, y escribir o cargar cosas cansa la parte de abajo.',
     datoClinico: 'Cuando duele el codo, puede venir del lado de afuera ("codo de tenista") o del lado de adentro ("codo de golfista"). Son distintos y no se trabajan igual.',
     evitarSi: 'Hormigueo, adormecimiento o "corrientazo" hacia los dedos (puede ser un nervio).',
@@ -201,7 +201,7 @@ const ZONAS = [
     ],
   },
   {
-    id: 'pectorales', nombre: 'Pecho', bloque: 'Brazo, antebrazo y mano', premium: false, duracion: '6 a 8', categoriaEmocional: false,
+    id: 'pectorales', nombre: 'Pecho', bloque: 'Brazo, antebrazo y mano', premium: true, duracion: '6 a 8', categoriaEmocional: false,
     porQue: 'Mantener los hombros hacia adelante frente a la pantalla pone duro y acorta el músculo del pecho.',
     datoClinico: 'Está muy ligado al dolor de hombro y a la postura. Trabajarlo ayuda también a que el cuello y la espalda se sientan menos cargados.',
     evitarSi: 'Cualquier dolor en el pecho que no sea claramente muscular (opresión, falta de aire) requiere atención médica inmediata, no automasaje.',

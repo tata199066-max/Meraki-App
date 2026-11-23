@@ -53,7 +53,7 @@
     </div>
 
     <div class="contenido">
-      <h2 style="margin-top:4px;">¿Dónde te duele hoy?</h2>
+      <h2 style="margin-top:4px;">¿Dónde sientes tensión hoy?</h2>
       <p class="texto-suave" style="margin-top:0;">Toca el lugar y empieza.</p>
       <div id="donde-duele" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px;"></div>
       <p class="texto-suave" style="font-size:13px;">🎾 = se hace con una pelota de tenis. Si algo duele fuerte, para.</p>
@@ -90,9 +90,7 @@
         const zonasDelBloque = ZONAS.filter(z => z.bloque === bloque);
         for (const zona of zonasDelBloque) {
           const acceso = tieneAcceso(zona);
-          const etiqueta = zona.premium
-            ? '<span class="etiqueta etiqueta-premium">Premium</span>'
-            : '<span class="etiqueta etiqueta-gratis">Gratis</span>';
+          const etiqueta = '';
           const nombreConIcono = zona.alcanceDificil ? `${zona.nombre} 🎾` : zona.nombre;
           html += `
             <a href="zona.html?id=${zona.id}" class="zona-item">

@@ -11,7 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Meraki App" />
   <meta property="og:title" content="Meraki App — Estética &amp; Bienestar" />
-  <meta property="og:description" content="Guía de bienestar con técnicas reales de automasaje para aliviar la tensión muscular del día a día." />
+  <meta property="og:description" content="Guía de bienestar con técnicas de automasaje para relajarte y soltar la tensión del día a día." />
   <meta property="og:image" content="https://meraki-app1.netlify.app/images/og-portada.png" />
   <title>Meraki App — Ingresar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -65,6 +65,8 @@
         <a href="#" id="link-cambio" style="font-weight:700; text-decoration:underline;">Inicia sesión</a>
       </p>
 
+      <div id="tarjeta-instalar"></div>
+
       <p class="centrado texto-suave" id="parrafo-terminos" style="margin-top:14px; font-size:12px;">
         Al crear tu cuenta aceptas nuestros
         <a href="terminos.html" style="font-weight:700; text-decoration:underline;">Términos y Privacidad</a>.
@@ -75,6 +77,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/instalar-app.js"></script>
+  <script>
+    try { montarTarjetaInstalar('tarjeta-instalar', { cerrable: false }); } catch (e) {}
+  </script>
   <script>
     const params = new URLSearchParams(window.location.search);
     let modo = params.get('modo') === 'login' ? 'login' : 'registro';

@@ -10,7 +10,7 @@ const MASAJES_PAREJA = [
     id: 'cuello_hombros_pareja',
     nombre: 'Cuello y hombros',
     nivel: 'Básico',
-    premium: false,
+    premium: true,
     tiempo: '10 minutos',
     imagen: 'images/pareja-cuello-hombros.png',
     posturaRecibe: 'Sentada en una silla o en el piso, con la espalda relajada y los hombros sueltos.',
